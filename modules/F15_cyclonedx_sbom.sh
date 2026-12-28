@@ -32,7 +32,7 @@ android_properties_metadata() {
   # Duplicate names are allowed. The sources record preserves an unambiguous
   # association between each file and its declarations, including conflicts.
   jq -cs '[.[].properties[]] +
-    [{name: "android:sources", value: (. | tojson)}]' "${lFILES_ARR[@]}"
+    [{name: "gst:android:sources", value: (. | tojson)}]' "${lFILES_ARR[@]}"
 }
 
 android_properties_spdx_annotations() {
@@ -43,7 +43,7 @@ android_properties_spdx_annotations() {
   if ! jq --slurpfile bom "${lCYCLONEDX}" '
     .creationInfo.created as $date |
     [$bom[0].metadata.properties[]? |
-      select(.name | startswith("android:"))] as $properties |
+      select(.name | startswith("gst:android:"))] as $properties |
     [select(($properties | length) > 0) |
       {annotationType: "OTHER", annotator: "Tool: EMBA", annotationDate: $date,
        comment: ({type: "emba:android:properties",

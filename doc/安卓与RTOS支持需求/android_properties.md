@@ -20,9 +20,9 @@ Outputs relative to the scan log directory:
   value. Fields are quoted, use semicolon separators and include a trailing
   separator, following the EMBA CSV convention.
 - SBOM: all collected properties are stored in CycloneDX
-  `metadata.properties`, with names `android:<original-property-name>`
+  `metadata.properties`, with names `gst:android:<original-property-name>`
   and their original string values. Duplicate names are retained.
-  An additional `android:sources` property contains a JSON string listing
+  An additional `gst:android:sources` property contains a JSON string listing
   each source file's path, SHA-256 hash and property declarations, so conflicting
   values can be traced to their sources. Property collection does not create
   components.

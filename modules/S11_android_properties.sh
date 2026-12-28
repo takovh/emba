@@ -13,6 +13,31 @@
 #
 
 # Description: Saves Android properties from extracted firmware without executing them.
+#
+# Search recursively for regular files named *.prop (including build.prop and
+# default.prop) or prop.default. Honor EXCL_FIND and stay on the same filesystem.
+#
+# Match key=value declarations by namespace prefix, not by full property name.
+# The 20 accepted prefixes are:
+#   ro. persist. sys. vendor. odm.        System, persistent and manufacturer settings
+#   dalvik. debug. service. security.     Runtime, debugging, services and security
+#   net. wifi. wlan. bluetooth.           Networking and wireless connectivity
+#   gsm. ril. telephony.                 Mobile communications
+#   init. dev. log. ctl.                 Initialization, devices, logging and control
+#
+# After the prefix, require one or more ASCII letters, digits, dots, underscores
+# or hyphens. Allow spaces and tabs around the key and value, including empty
+# values. Ignore comment lines and import directives.
+#
+# Collect every matching declaration, including ro.build.version.security_patch
+# and vendor.custom.example. Other software also uses .prop files, so the prefix
+# filter reduces false positives but can miss Android properties under other
+# prefixes such as camera., audio., media. or custom.
+#
+# Preserve duplicates, declaration order within each file and conflicting values across
+# partitions. These are firmware declarations, not resolved runtime values.
+# F15 exports them as gst:android:<original-key> in SBOM metadata and records
+# source paths, file hashes and their declarations in gst:android:sources.
 
 S11_android_properties() {
   module_log_init "${FUNCNAME[0]}"
@@ -92,6 +117,6 @@ android_properties_save_metadata() {
     {
       source_path: $source, sha256: $hash,
       properties: [$ARGS.positional[] | index("=") as $i |
-        {name: ("android:" + .[:$i]), value: .[$i + 1:]}]
+        {name: ("gst:android:" + .[:$i]), value: .[$i + 1:]}]
     }' -- "$@" >"${SBOM_LOG_PATH}/SBOM_metadata/android_properties/${lID}.json"
 }

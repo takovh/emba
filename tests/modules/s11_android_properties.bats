@@ -40,7 +40,7 @@ teardown() {
   S11_android_properties
   [ "$(cat "${TMP_DIR}/count")" = 5 ]
   android_properties_metadata >"${TMP_DIR}/metadata.json"
-  jq -e '([.[] | select(.name == "android:ro.product.model") | .value] | sort == ["Test phone", "Vendor phone"]) and ([.[] | select(.name == "android:sources") | .value | fromjson | .[]] | length == 2 and all(.[]; (.sha256 | length) == 64 and (.source_path | endswith("/build.prop"))))' "${TMP_DIR}/metadata.json"
+  jq -e '([.[] | select(.name == "gst:android:ro.product.model") | .value] | sort == ["Test phone", "Vendor phone"]) and ([.[] | select(.name == "gst:android:sources") | .value | fromjson | .[]] | length == 2 and all(.[]; (.sha256 | length) == 64 and (.source_path | endswith("/build.prop"))))' "${TMP_DIR}/metadata.json"
   [ "$(find "${SBOM_LOG_PATH}" -maxdepth 1 -name '*.json' | wc -l)" -eq 0 ]
   grep -q '"ro.build.version.security_patch";"2026-01-05";' "${TMP_DIR}/properties.csv"
 }
@@ -48,7 +48,7 @@ teardown() {
 @test "parses CRLF whitespace empty values equals and an unterminated last line" {
   printf ' # ignored\r\n  ro.debuggable = 1 \r\nro.empty=\r\nro.test=a=b # literal\r\nro.last=last' >"${FIRMWARE_PATH}/default.prop"
   S11_android_properties
-  android_properties_metadata | jq -e '[.[] | select(.name != "android:sources") | .value] == ["1", "", "a=b # literal", "last"]'
+  android_properties_metadata | jq -e '[.[] | select(.name != "gst:android:sources") | .value] == ["1", "", "a=b # literal", "last"]'
   grep -q ';"5";"ro.last";"last";' "${TMP_DIR}/properties.csv"
 }
 
@@ -56,7 +56,7 @@ teardown() {
   printf '%s\n' 'ro.test=first' 'ro.test=second' 'ro.test=$(touch SHOULD_NOT_EXIST)' 'import /outside.prop' 'not.an.android.property=no' >"${FIRMWARE_PATH}/prop.default"
   S11_android_properties
   [ ! -e SHOULD_NOT_EXIST ]
-  android_properties_metadata | jq -e '[.[] | select(.name == "android:ro.test") | .value] == ["first", "second", "$(touch SHOULD_NOT_EXIST)"]'
+  android_properties_metadata | jq -e '[.[] | select(.name == "gst:android:ro.test") | .value] == ["first", "second", "$(touch SHOULD_NOT_EXIST)"]'
 }
 
 @test "escapes CSV delimiters and retains literal quotes and backslashes in JSON" {
@@ -91,7 +91,7 @@ teardown() {
   printf '%s\n' 'ro.product.model=Vendor' >"${FIRMWARE_PATH}/vendor/build.prop"
   S11_android_properties
   android_properties_metadata | jq -e '
-    [.[] | select(.name == "android:sources") | .value | fromjson | .[]] |
+    [.[] | select(.name == "gst:android:sources") | .value | fromjson | .[]] |
     any(.[]; (.source_path | endswith("/system/build.prop")) and .properties[0].value == "System") and
     any(.[]; (.source_path | endswith("/vendor/build.prop")) and .properties[0].value == "Vendor")'
 }
