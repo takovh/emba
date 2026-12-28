@@ -17,6 +17,47 @@
 
 # shellcheck disable=SC2034
 
+android_properties_metadata() {
+  local lFILES_ARR=()
+  local lMETADATA_DIR="${SBOM_LOG_PATH}/SBOM_metadata/android_properties"
+
+  if [[ -d "${lMETADATA_DIR}" ]]; then
+    mapfile -d '' -t lFILES_ARR < <(find "${lMETADATA_DIR}" -maxdepth 1 -type f -name '*.json' -print0 | sort -z)
+  fi
+  if [[ "${#lFILES_ARR[@]}" -eq 0 ]]; then
+    printf '[]\n'
+    return
+  fi
+
+  # Duplicate names are allowed. The sources record preserves an unambiguous
+  # association between each file and its declarations, including conflicts.
+  jq -cs '[.[].properties[]] +
+    [{name: "android:sources", value: (. | tojson)}]' "${lFILES_ARR[@]}"
+}
+
+android_properties_spdx_annotations() {
+  local lCYCLONEDX="${1:-}"
+  local lSPDX="${2:-}"
+
+  # Preserve Android BOM metadata explicitly when exporting to SPDX 2.x.
+  if ! jq --slurpfile bom "${lCYCLONEDX}" '
+    .creationInfo.created as $date |
+    [$bom[0].metadata.properties[]? |
+      select(.name | startswith("android:"))] as $properties |
+    [select(($properties | length) > 0) |
+      {annotationType: "OTHER", annotator: "Tool: EMBA", annotationDate: $date,
+       comment: ({type: "emba:android:properties",
+         properties: $properties} | tojson)}] as $android |
+    if ($android | length) > 0 then
+      .annotations = ((.annotations // []) + $android)
+    else . end
+    ' "${lSPDX}" >"${lSPDX}.android.tmp"; then
+    rm -f "${lSPDX}.android.tmp"
+    return 1
+  fi
+  mv "${lSPDX}.android.tmp" "${lSPDX}"
+}
+
 F15_cyclonedx_sbom() {
   module_log_init "${FUNCNAME[0]}"
   module_title "CycloneDX SBOM generator"
@@ -184,6 +225,7 @@ F15_cyclonedx_sbom() {
       version="${lSBOM_VER}" \
       metadata="$(jo \
         timestamp="${lSBOM_TIMESTAMP}" \
+        properties="$(android_properties_metadata)" \
         tools="$(jo \
           components="${lTOOLS_JSON}")" \
         component="$(jo -n \
@@ -197,15 +239,16 @@ F15_cyclonedx_sbom() {
       vulnerabilities="[]" \
       >"${lSBOM_LOG_FILE}.json" || print_error "[-] SBOM builder error!"
 
-    # Replace placeholder '%SPACE%' with actual spaces in the generated JSON file to ensure proper formatting.
-    sed -i 's/%SPACE%/\ /g' "${lSBOM_LOG_FILE}.json"
-
     if [[ -s "${lSBOM_LOG_FILE}.json" ]]; then
       local lNEG_LOG=1
       print_output "[*] Converting SBOM to further SBOM formats ..." "no_log"
       cyclonedx convert --output-format xml --input-file "${lSBOM_LOG_FILE}.json" --output-file "${lSBOM_LOG_FILE}.xml" || print_error "[-] Error while generating xml SBOM for SBOM"
       cyclonedx convert --output-format protobuf --input-file "${lSBOM_LOG_FILE}.json" --output-file "${lSBOM_LOG_FILE}.proto" || print_error "[-] Error while generating protobuf SBOM for SBOM"
-      cyclonedx convert --output-format spdxjson --input-file "${lSBOM_LOG_FILE}.json" --output-file "${lSBOM_LOG_FILE}.spdx" || print_error "[-] Error while generating spdxjson SBOM for SBOM"
+      if cyclonedx convert --output-format spdxjson --input-file "${lSBOM_LOG_FILE}.json" --output-file "${lSBOM_LOG_FILE}.spdx"; then
+        android_properties_spdx_annotations "${lSBOM_LOG_FILE}.json" "${lSBOM_LOG_FILE}.spdx" || print_error "[-] Error while preserving Android properties in SPDX SBOM"
+      else
+        print_error "[-] Error while generating spdxjson SBOM for SBOM"
+      fi
 
       print_output "[+] Cyclonedx SBOM in json and CSV format created:"
       print_output "$(indent "$(orange "-> Download SBOM as JSON${NC}")")" "" "${lSBOM_LOG_FILE}.json"

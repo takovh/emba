@@ -284,7 +284,7 @@ build_sbom_json_component_arr() {
   if [[ -v HASHES_ARR ]] && [[ "${#HASHES_ARR[@]}" -gt 0 ]]; then
     lCOMPONENT_ARR+=("hashes=$(jo -a "${HASHES_ARR[@]}")")
   fi
-  lCOMPONENT_ARR+=("description=${lAPP_DESC_NEW//\ /%SPACE%}")
+  lCOMPONENT_ARR+=("description=${lAPP_DESC_NEW}")
 
   if [[ ! -d "${SBOM_LOG_PATH}" ]]; then
     mkdir "${SBOM_LOG_PATH}" 2>/dev/null || true
