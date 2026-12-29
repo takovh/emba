@@ -22,18 +22,15 @@ Outputs relative to the scan log directory:
 - SBOM: all collected properties are stored in CycloneDX
   `metadata.properties`, with names `gst:android:<original-property-name>`
   and their original string values. Duplicate names are retained.
-  An additional `gst:android:sources` property contains a JSON string listing
-  each source file's path, SHA-256 hash and property declarations, so conflicting
-  values can be traced to their sources. Property collection does not create
-  components.
+  Source file and line information remains available in the CSV report.
+  Property collection does not create components.
 
 F15 merges the collected properties into the metadata of the CycloneDX JSON export
 `EMBA_cyclonedx_sbom.json` in the configured SBOM directory. The XML and protobuf
 exports use the same metadata. For the SPDX JSON export
 `EMBA_cyclonedx_sbom.spdx`, F15 explicitly adds document-level `annotations` with
 `annotationType: OTHER`. Each annotation's `comment` is a JSON string containing
-`type: emba:android:properties` and the full Android metadata property array,
-including source information. Existing SPDX annotations are retained.
+`type: emba:android:properties` and the full Android metadata property array. Existing SPDX annotations are retained.
 
 Duplicate declarations, empty values and conflicting values from different files
 are retained. Leading and trailing value whitespace is removed as in Android

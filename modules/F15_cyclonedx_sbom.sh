@@ -29,10 +29,8 @@ android_properties_metadata() {
     return
   fi
 
-  # Duplicate names are allowed. The sources record preserves an unambiguous
-  # association between each file and its declarations, including conflicts.
-  jq -cs '[.[].properties[]] +
-    [{name: "gst:android:sources", value: (. | tojson)}]' "${lFILES_ARR[@]}"
+  # Preserve duplicate declarations and conflicting values from different files.
+  jq -cs '[.[].properties[]]' "${lFILES_ARR[@]}"
 }
 
 android_properties_spdx_annotations() {
